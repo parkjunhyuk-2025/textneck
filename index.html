@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자세 분석 AI 코치</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050d1a; --card:#0a1628; --border:#0f2444;
+    --cyan:#22d3ee; --amber:#fbbf24; --red:#f87171;
+    --muted:#334d6e; --text:#e2e8f0; --dim:#64748b;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:#fff;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; font-size:14px;
+  }
+  header{
+    background:#070f1e; border-bottom:1px solid var(--border);
+    padding:10px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;
+  }
+  .brand{display:flex; align-items:center; gap:12px;}
+  .logo{
+    width:36px; height:36px; border-radius:9px;
+    background:linear-gradient(135deg,#1B3A6B,#1e6db5);
+    display:flex; align-items:center; justify-content:center; font-size:19px;
+    box-shadow:0 0 14px #1e6db550;
+  }
+  .brand-title{font-weight:700; font-size:15px; letter-spacing:-0.3px;}
+  .brand-sub{font-size:11px; color:var(--muted);}
+  .header-right{display:flex; align-items:center; gap:12px;}
+  .timer-label{font-size:10px; color:var(--muted); margin-bottom:1px;}
+  .timer-val{font-size:18px; font-weight:700; color:var(--cyan); font-family:monospace;}
+  button{
+    padding:6px 14px; border-radius:7px; border:none; cursor:pointer;
+    font-weight:600; font-size:13px; font-family:inherit;
+  }
+  #toggleBtn{background:#0f2444; color:#94a3b8;}
+  #toggleBtn.running{background:#0d5c2e; color:#4ade80;}
+  main{padding:14px 18px; display:grid; grid-template-columns:300px 1fr; gap:14px;}
+  @media (max-width:760px){ main{grid-template-columns:1fr;} }
+  .col{display:flex; flex-direction:column; gap:12px;}
+  .card{background:var(--card); border-radius:12px; border:1px solid var(--border);}
+  .card-head{
+    padding:9px 14px; border-bottom:1px solid var(--border);
+    font-size:12px; font-weight:600; color:var(--muted);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .live-badge{font-size:10px; padding:2px 8px; border-radius:4px; background:#0f172a; color:#475569;}
+  .live-badge.on{background:#052010; color:#4ade80;}
+
+  .camera-area{position:relative; aspect-ratio:4/3; background:#020912; border-radius:0 0 11px 11px; overflow:hidden;}
+  #canvas{width:100%; height:100%; display:none; object-fit:cover;}
+  .placeholder{
+    position:absolute; inset:0; display:flex; flex-direction:column; gap:14px;
+    align-items:center; justify-content:center; color:var(--muted); padding:20px; text-align:center;
+  }
+  .placeholder button{background:linear-gradient(135deg,#1B3A6B,#1e6db5); color:#fff; padding:10px 22px; font-size:13px;}
+  .cam-note{font-size:10.5px; color:#1e3a5f; padding:8px 14px; line-height:1.6;}
+
+  .metric-row{display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #0a1628;}
+  .metric-row:last-child{border-bottom:none;}
+  .metric-label{font-size:12px; color:#475569;}
+  .metric-val{font-size:14px; font-weight:700; font-family:monospace;}
+  .metric-body{padding:4px 14px;}
+
+  .risk-row{padding:12px 16px; display:flex; align-items:center; gap:20px;}
+  .risk-info{flex:1;}
+  .risk-pretitle{font-size:11px; color:var(--muted); margin-bottom:10px;}
+  .risk-badge{
+    display:inline-flex; align-items:center; gap:10px; padding:8px 20px; border-radius:24px;
+  }
+  .risk-dot{width:8px; height:8px; border-radius:50%;}
+  .risk-label{font-size:20px; font-weight:700;}
+  .risk-desc{margin-top:12px; font-size:12px; color:#64748b; line-height:1.75;}
+  .risk-legend{margin-top:10px; display:flex; gap:14px; flex-wrap:wrap;}
+  .legend-item{font-size:10px; display:flex; align-items:center; gap:5px;}
+  .legend-dot{width:6px; height:6px; border-radius:50%;}
+
+  .chart-wrap{padding:10px 14px;}
+  .chart-placeholder{height:85px; display:flex; align-items:center; justify-content:center; color:#1e3a5f; font-size:12px; font-family:monospace;}
+
+  .ex-grid{padding:10px 12px; display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .ex-card{
+    padding:10px 12px; border-radius:8px; cursor:pointer; text-align:left;
+    border:1px solid var(--border); background:#070f1e; color:#fff; transition:all .15s;
+  }
+  .ex-card.sel{border-color:#1e6db5; background:#071c3a;}
+  .ex-emoji{font-size:16px; margin-bottom:4px; font-family:monospace; color:var(--cyan);}
+  .ex-label{font-size:12px; font-weight:600; color:#e2e8f0;}
+  .ex-desc{font-size:11px; color:#64748b; margin-top:6px; line-height:1.55; display:none;}
+  .ex-card.sel .ex-desc{display:block;}
+
+  .alerts-body{padding:6px 14px; min-height:56px;}
+  .alert-empty{font-size:12px; color:#1e3a5f; padding:8px 0; font-family:monospace;}
+  .alert-item{display:flex; gap:10px; padding:7px 0; border-bottom:1px solid #070f1e; align-items:flex-start;}
+  .alert-time{font-size:10px; color:var(--muted); white-space:nowrap; margin-top:2px; font-family:monospace;}
+  .alert-msg{font-size:12px; line-height:1.5; display:flex; align-items:center; gap:5px;}
+
+  /* Material Icons 공통 스타일 */
+  .material-icons{
+    font-family:'Material Icons'; font-weight:normal; font-style:normal;
+    font-size:16px; line-height:1; letter-spacing:normal; text-transform:none;
+    display:inline-block; white-space:nowrap; word-wrap:normal; direction:ltr;
+    vertical-align:-3px; -webkit-font-smoothing:antialiased;
+  }
+  .material-icons.md-14{font-size:14px; vertical-align:-2px;}
+  .material-icons.md-18{font-size:18px; vertical-align:-4px;}
+  .material-icons.md-xl{font-size:28px; vertical-align:middle; display:block;}
+  .logo .material-icons{font-size:20px; color:#fff; vertical-align:0;}
+  .ex-emoji .material-icons{font-size:18px; vertical-align:-4px;}
+  .card-head .material-icons{color:var(--cyan);}
+
+  footer{
+    text-align:center; padding:16px 14px; margin-top:6px;
+    font-size:11px; color:var(--muted); border-top:1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo"><span class="material-icons">self_improvement</span></div>
+    <div>
+      <div class="brand-title">자세 분석 AI 코치</div>
+      <div class="brand-sub">MediaPipe Pose · 실시간 웹캠 분석</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div style="text-align:right;">
+      <div class="timer-label">세션 시간</div>
+      <div class="timer-val" id="sessionTimer">00:00</div>
+    </div>
+    <button id="toggleBtn" disabled><span class="material-icons md-14">pause</span> 일시정지</button>
+  </div>
+</header>
+
+<main>
+  <!-- 왼쪽: 카메라 + 측정값 -->
+  <div class="col">
+    <div class="card">
+      <div class="card-head">
+        <span><span class="material-icons md-18">videocam</span> 자세 감지</span>
+        <span class="live-badge" id="liveBadge"><span class="material-icons md-14">stop</span> 정지</span>
+      </div>
+      <div class="camera-area">
+        <video id="video" style="display:none" playsinline></video>
+        <canvas id="canvas"></canvas>
+        <div class="placeholder" id="placeholder">
+          <span class="material-icons md-xl">videocam</span>
+          <div>웹캠 권한을 허용하면<br>실시간 자세 분석이 시작됩니다</div>
+          <button id="startBtn"><span class="material-icons md-14">play_arrow</span> 카메라 시작</button>
+        </div>
+      </div>
+      <div class="cam-note">※ 정면 웹캠 기반 간이 추정치이며, 실제 CVA(두개척추각) 임상 측정과는 차이가 있을 수 있습니다.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">측정값</div>
+      <div class="metric-body">
+        <div class="metric-row">
+          <span class="metric-label">목 기울기</span>
+          <span class="metric-val" id="mNeck">–</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">어깨 비대칭</span>
+          <span class="metric-val" id="mShldr">–</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">불량 자세 지속</span>
+          <span class="metric-val" id="mBad">00:00</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 오른쪽: 대시보드 -->
+  <div class="col">
+    <div class="card" id="riskCard">
+      <div class="card-head"><span class="material-icons md-18">speed</span> 자세 위험도 지수 (Posture Risk Score)</div>
+      <div class="risk-row">
+        <canvas id="gaugeCanvas" width="145" height="130"></canvas>
+        <div class="risk-info">
+          <div class="risk-pretitle">현재 위험 단계</div>
+          <div class="risk-badge" id="riskBadge">
+            <div class="risk-dot" id="riskDot"></div>
+            <span class="risk-label" id="riskLabel">정상</span>
+          </div>
+          <div class="risk-desc" id="riskDesc">현재 올바른 자세를 유지하고 있습니다.</div>
+          <div class="risk-legend">
+            <div class="legend-item" style="color:#22d3ee;"><div class="legend-dot" style="background:#22d3ee;"></div>정상 <span style="color:var(--muted);">(0–29)</span></div>
+            <div class="legend-item" style="color:#fbbf24;"><div class="legend-dot" style="background:#fbbf24;"></div>주의 <span style="color:var(--muted);">(30–64)</span></div>
+            <div class="legend-item" style="color:#f87171;"><div class="legend-dot" style="background:#f87171;"></div>위험 <span style="color:var(--muted);">(65+)</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="material-icons md-18">show_chart</span> PRS 추이 <span style="font-size:10px; font-weight:400; color:#1e3a5f;">(5초 간격)</span></div>
+      <div class="chart-wrap">
+        <canvas id="sparkCanvas" width="500" height="85" style="width:100%; height:85px; display:none;"></canvas>
+        <div class="chart-placeholder" id="chartPlaceholder">수집 중...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="material-icons md-18">fitness_center</span> 추천 교정 운동 <span style="font-size:10px; font-weight:400; color:#1e3a5f;">(클릭 시 상세)</span></div>
+      <div class="ex-grid" id="exGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span class="material-icons md-18">notifications</span> 알림 기록</div>
+      <div class="alerts-body" id="alertsBody">
+        <div class="alert-empty">— 아직 알림이 없습니다</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>Copyright 2026. 박준혁. All rights reserved.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+<script>
+// ───────────────────────── 상수 ─────────────────────────
+const NECK_WARN = 25, NECK_DANGER = 35;
+const SHLDR_WARN = 0.04;
+const BAD_WARN = 60, BAD_DANGER = 120;
+
+const RISK = {
+  정상:{color:"#22d3ee", label:"정상", desc:"현재 올바른 자세를 유지하고 있습니다."},
+  주의:{color:"#fbbf24", label:"주의", desc:"자세가 흐트러지고 있습니다. 가볍게 교정해 주세요."},
+  위험:{color:"#f87171", label:"위험", desc:"즉시 자세를 교정하고 스트레칭을 실시해 주세요."},
+};
+
+const EXERCISES = [
+  {id:"a1", label:"턱 당기기",      desc:"턱을 뒤로 당겨 10초 유지 × 3회",        icon:"arrow_back",       type:"A"},
+  {id:"a2", label:"목 스트레칭",    desc:"목을 좌우로 천천히 기울이기 × 5회",      icon:"swap_horiz",       type:"A"},
+  {id:"b1", label:"승모근 스트레칭", desc:"어깨를 귀 방향으로 올렸다 내리기 × 10회", icon:"arrow_upward",     type:"B"},
+  {id:"b2", label:"어깨 균형 운동", desc:"양 어깨를 뒤로 모아 5초 유지 × 5회",      icon:"compress",         type:"B"},
+  {id:"c1", label:"흉추 신전 운동", desc:"등을 뒤로 젖혀 흉추 신전 × 8회",          icon:"rotate_right",     type:"C"},
+  {id:"c2", label:"바른 자세 훈련", desc:"벽에 등을 붙이고 자세 1분 유지",          icon:"accessibility_new",type:"C"},
+];
+
+// ───────────────────────── 유틸 ─────────────────────────
+const $ = id => document.getElementById(id);
+function fmt(sec){
+  sec = Math.max(0, Math.round(sec));
+  return `${String(Math.floor(sec/60)).padStart(2,"0")}:${String(sec%60).padStart(2,"0")}`;
+}
+function calcPRS(neck, shldr, bad){
+  const a = Math.max(0, Math.min(1, (neck-NECK_WARN)/(NECK_DANGER-NECK_WARN)));
+  const b = Math.max(0, Math.min(1, shldr/SHLDR_WARN));
+  const c = Math.max(0, Math.min(1, bad/BAD_DANGER));
+  return Math.min(100, Math.round(a*45 + b*25 + c*30));
+}
+function getRisk(p){ return p < 30 ? "정상" : p < 65 ? "주의" : "위험"; }
+function deg2rad(d){ return d*Math.PI/180; }
+
+// ───────────────────────── 경고음 (Web Audio API) ─────────────────────────
+let audioCtx = null;
+function getAudioCtx(){
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function beep(freq, duration, delay=0, volume=0.16){
+  const ctx = getAudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.value = freq;
+  const t0 = ctx.currentTime + delay;
+  // 클릭음 방지용 짧은 페이드
+  gain.gain.setValueAtTime(0, t0);
+  gain.gain.linearRampToValueAtTime(volume, t0 + 0.01);
+  gain.gain.linearRampToValueAtTime(0, t0 + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + duration + 0.02);
+}
+// 주의: 삐~ 삐  (길게 한 번 + 사이 텀 + 짧게 한 번)
+// 위험: 삐 삐 삐 (짧게 세 번, 빠르게)
+function playAlertSound(risk){
+  if (risk === "주의"){
+    beep(880, 0.35, 0);
+    beep(880, 0.16, 0.55);
+  } else if (risk === "위험"){
+    beep(1046, 0.13, 0);
+    beep(1046, 0.13, 0.20);
+    beep(1046, 0.13, 0.40);
+  }
+}
+
+// ───────────────────────── 상태 ─────────────────────────
+let running = false, cameraStarted = false;
+let metrics = {neck:0, shldr:0, ok:false};
+let badSec = 0, sessionSec = 0;
+let prsHistory = [];
+let lastAlertTime = 0;
+let selectedEx = null;
+
+// ───────────────────────── 운동 추천 카드 렌더 ─────────────────────────
+function renderExercises(){
+  const types = [];
+  if (metrics.neck > NECK_WARN) types.push("A");
+  if (metrics.shldr > SHLDR_WARN) types.push("B");
+  if (types.length === 0) types.push("C");
+  const recs = EXERCISES.filter(e => types.includes(e.type));
+
+  $("exGrid").innerHTML = recs.map(ex => `
+    <div class="ex-card ${selectedEx===ex.id?'sel':''}" data-id="${ex.id}">
+      <div class="ex-emoji"><span class="material-icons">${ex.icon}</span></div>
+      <div class="ex-label">${ex.label}</div>
+      <div class="ex-desc">${ex.desc}</div>
+    </div>
+  `).join("");
+
+  document.querySelectorAll(".ex-card").forEach(card=>{
+    card.addEventListener("click", ()=>{
+      selectedEx = selectedEx === card.dataset.id ? null : card.dataset.id;
+      renderExercises();
+    });
+  });
+}
+
+// ───────────────────────── 알림 ─────────────────────────
+let alerts = [];
+function pushAlert(risk){
+  const t = new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
+  alerts.unshift({t, msg: RISK[risk].desc, risk});
+  alerts = alerts.slice(0,5);
+  $("alertsBody").innerHTML = alerts.map(a => `
+    <div class="alert-item">
+      <div class="alert-time">${a.t}</div>
+      <div class="alert-msg" style="color:${a.risk==='위험'?'#fca5a5':'#fde68a'};">
+        <span class="material-icons md-14">${a.risk==='위험'?'report_problem':'lightbulb'}</span> ${a.msg}
+      </div>
+    </div>
+  `).join("");
+}
+
+// ───────────────────────── PRS 게이지 (canvas) ─────────────────────────
+function drawGauge(prs, color){
+  const c = $("gaugeCanvas"), ctx = c.getContext("2d");
+  const W=145, H=130, cx=72, cy=72, R=54;
+  ctx.clearRect(0,0,W,H);
+
+  ctx.lineWidth = 13; ctx.lineCap = "round";
+  ctx.strokeStyle = "#0f1f35";
+  ctx.beginPath();
+  ctx.arc(cx,cy,R, deg2rad(135), deg2rad(135+270));
+  ctx.stroke();
+
+  ctx.strokeStyle = color;
+  ctx.shadowColor = color; ctx.shadowBlur = 9;
+  ctx.beginPath();
+  ctx.arc(cx,cy,R, deg2rad(135), deg2rad(135+270*(prs/100)));
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  [[0,"#22d3ee"],[30,"#fbbf24"],[65,"#f87171"]].forEach(([v,col])=>{
+    const a = deg2rad(135+(v/100)*270);
+    ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx+(R-10)*Math.cos(a), cy+(R-10)*Math.sin(a));
+    ctx.lineTo(cx+(R+5)*Math.cos(a), cy+(R+5)*Math.sin(a));
+    ctx.stroke();
+  });
+
+  ctx.fillStyle = "#fff"; ctx.font = "700 26px monospace"; ctx.textAlign = "center";
+  ctx.fillText(prs, cx, cy+8);
+  ctx.fillStyle = "#475569"; ctx.font = "10px monospace";
+  ctx.fillText("/ 100", cx, cy+22);
+}
+
+// ───────────────────────── 스파크라인 (canvas) ─────────────────────────
+function drawSparkline(){
+  if (prsHistory.length < 2) return;
+  $("chartPlaceholder").style.display = "none";
+  const c = $("sparkCanvas");
+  c.style.display = "block";
+  c.width = c.clientWidth; c.height = 85;
+  const ctx = c.getContext("2d");
+  const W = c.width, H = c.height, pad = 6;
+  ctx.clearRect(0,0,W,H);
+
+  ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  prsHistory.forEach((v,i)=>{
+    const x = pad + (i/(prsHistory.length-1))*(W-pad*2);
+    const y = H - pad - (v/100)*(H-pad*2);
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+
+// ───────────────────────── UI 갱신 ─────────────────────────
+function updateUI(prs, risk){
+  const r = RISK[risk];
+
+  $("mNeck").textContent = metrics.ok ? `${metrics.neck.toFixed(1)}°` : "–";
+  $("mNeck").style.color = metrics.neck>NECK_DANGER ? "#f87171" : metrics.neck>NECK_WARN ? "#fbbf24" : "#e2e8f0";
+
+  $("mShldr").textContent = metrics.ok ? `${(metrics.shldr*100).toFixed(1)}%` : "–";
+  $("mShldr").style.color = metrics.shldr>SHLDR_WARN*2 ? "#f87171" : metrics.shldr>SHLDR_WARN ? "#fbbf24" : "#e2e8f0";
+
+  $("mBad").textContent = fmt(badSec);
+  $("mBad").style.color = badSec>BAD_DANGER ? "#f87171" : badSec>BAD_WARN ? "#fbbf24" : "#e2e8f0";
+
+  $("riskLabel").textContent = r.label;
+  $("riskLabel").style.color = r.color;
+  $("riskDot").style.background = r.color;
+  $("riskDot").style.boxShadow = `0 0 10px ${r.color}`;
+  $("riskBadge").style.background = r.color+"18";
+  $("riskBadge").style.border = `1px solid ${r.color}35`;
+  $("riskBadge").style.boxShadow = `0 0 16px ${r.color}20`;
+  $("riskDesc").textContent = r.desc;
+  $("riskCard").style.border = `1px solid ${r.color}25`;
+
+  drawGauge(prs, r.color);
+  renderExercises();
+}
+
+// ───────────────────────── 메인 1초 틱 ─────────────────────────
+function tick(){
+  if (!running) return;
+  sessionSec++;
+  $("sessionTimer").textContent = fmt(sessionSec);
+
+  if (metrics.ok){
+    const bad = metrics.neck>NECK_WARN || metrics.shldr>SHLDR_WARN;
+    badSec = Math.max(0, badSec + (bad ? 1 : -0.5));
+  }
+  const prs = calcPRS(metrics.neck, metrics.shldr, badSec);
+  const risk = getRisk(prs);
+  updateUI(prs, risk);
+
+  if (sessionSec % 5 === 0){
+    prsHistory.push(prs);
+    if (prsHistory.length > 24) prsHistory.shift();
+    drawSparkline();
+  }
+
+  if (risk !== "정상"){
+    const now = Date.now();
+    if (now - lastAlertTime > 18000){
+      lastAlertTime = now;
+      pushAlert(risk);
+      playAlertSound(risk);
+    }
+  }
+}
+setInterval(tick, 1000);
+
+// ───────────────────────── MediaPipe Pose 설정 ─────────────────────────
+const videoEl = $("video"), canvasEl = $("canvas");
+const ctx = canvasEl.getContext("2d");
+
+const pose = new Pose({
+  locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${f}`
+});
+pose.setOptions({
+  modelComplexity: 1,
+  smoothLandmarks: true,
+  minDetectionConfidence: 0.5,
+  minTrackingConfidence: 0.5,
+});
+pose.onResults(onResults);
+
+// 그릴 연결선 쌍 (간이 스켈레톤)
+const CONNECTIONS = [
+  [11,12],[11,23],[12,24],[23,24],   // 몸통
+  [11,13],[13,15],[12,14],[14,16],   // 팔
+  [7,11],[8,12],                     // 귀-어깨 (목 라인)
+];
+
+function onResults(results){
+  canvasEl.width = results.image.width;
+  canvasEl.height = results.image.height;
+
+  ctx.save();
+  ctx.clearRect(0,0,canvasEl.width, canvasEl.height);
+  // 셀피 모드로 좌우 반전
+  ctx.translate(canvasEl.width, 0);
+  ctx.scale(-1,1);
+  ctx.drawImage(results.image, 0, 0, canvasEl.width, canvasEl.height);
+
+  const lm = results.poseLandmarks;
+  if (lm){
+    // ── 자세 지표 계산 ──
+    const lEar=lm[7], rEar=lm[8], lSh=lm[11], rSh=lm[12];
+    const earX=(lEar.x+rEar.x)/2, earY=(lEar.y+rEar.y)/2;
+    const shX=(lSh.x+rSh.x)/2, shY=(lSh.y+rSh.y)/2;
+    const dx = earX-shX, dy = earY-shY;
+    const neckAngle = Math.abs(Math.atan2(dx, -dy) * 180/Math.PI);
+    const shldrDiff = Math.abs(lSh.y - rSh.y);
+    metrics = {neck:neckAngle, shldr:shldrDiff, ok:true};
+
+    // ── 스켈레톤 오버레이 ──
+    const risk = getRisk(calcPRS(metrics.neck, metrics.shldr, badSec));
+    const col = RISK[risk].color;
+    ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.lineCap = "round";
+    CONNECTIONS.forEach(([a,b])=>{
+      const pa = lm[a], pb = lm[b];
+      ctx.beginPath();
+      ctx.moveTo(pa.x*canvasEl.width, pa.y*canvasEl.height);
+      ctx.lineTo(pb.x*canvasEl.width, pb.y*canvasEl.height);
+      ctx.stroke();
+    });
+    [0,7,8,11,12,13,14,15,16,23,24].forEach(i=>{
+      const p = lm[i];
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(p.x*canvasEl.width, p.y*canvasEl.height, 5, 0, Math.PI*2);
+      ctx.fill();
+    });
+  } else {
+    metrics.ok = false;
+  }
+  ctx.restore();
+}
+
+// ───────────────────────── 카메라 시작/정지 ─────────────────────────
+$("startBtn").addEventListener("click", async ()=>{
+  getAudioCtx(); // 사용자 클릭 시점에 오디오 컨텍스트를 미리 열어 경고음 자동재생 제한을 피함
+  $("placeholder").style.display = "none";
+  canvasEl.style.display = "block";
+  $("liveBadge").innerHTML = `<span class="material-icons md-14">fiber_manual_record</span> LIVE`;
+  $("liveBadge").classList.add("on");
+
+  const camera = new Camera(videoEl, {
+    onFrame: async ()=> { await pose.send({image: videoEl}); },
+    width: 640, height: 480,
+  });
+  try{
+    await camera.start();
+    cameraStarted = true; running = true;
+    $("toggleBtn").disabled = false;
+    $("toggleBtn").classList.add("running");
+  }catch(err){
+    $("placeholder").style.display = "flex";
+    $("placeholder").innerHTML = `<span class="material-icons md-xl">warning</span><div>카메라 접근에 실패했습니다.<br>브라우저 권한을 확인해 주세요.</div>`;
+  }
+});
+
+$("toggleBtn").addEventListener("click", ()=>{
+  running = !running;
+  $("toggleBtn").innerHTML = running
+    ? `<span class="material-icons md-14">pause</span> 일시정지`
+    : `<span class="material-icons md-14">play_arrow</span> 재개`;
+  $("toggleBtn").classList.toggle("running", running);
+  $("liveBadge").innerHTML = running
+    ? `<span class="material-icons md-14">fiber_manual_record</span> LIVE`
+    : `<span class="material-icons md-14">pause</span> 일시정지`;
+  $("liveBadge").classList.toggle("on", running);
+});
+
+// 초기 운동 카드 렌더
+renderExercises();
+</script>
+</body>
+</html>
